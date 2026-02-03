@@ -86,32 +86,31 @@
             box-shadow: 0 4px 10px rgba(0,0,0,0.05);
             border: 2px solid #fce7f3; /* Thicker Pink border */
         }
+        /* Arrow pointing left/up depending on layout - here pointing left to icon */
         .chat-bubble:after {
             content: '';
             position: absolute;
-            left: 24px;
-            top: 100%;
+            left: -12px;
+            top: 20px;
             width: 0;
             height: 0;
             border: 12px solid transparent;
-            border-top-color: #fce7f3; /* Match border color */
-            border-bottom: 0;
-            margin-left: -12px;
-            margin-bottom: -12px;
+            border-right-color: #fce7f3; /* Match border color */
+            border-left: 0;
+            margin-top: -12px;
         }
         /* Inner arrow for border effect */
         .chat-bubble:before {
             content: '';
             position: absolute;
-            left: 24px;
-            top: 100%;
+            left: -9px;
+            top: 20px;
             width: 0;
             height: 0;
             border: 9px solid transparent;
-            border-top-color: #ffffff;
-            border-bottom: 0;
-            margin-left: -9px;
-            margin-bottom: -9px;
+            border-right-color: #ffffff;
+            border-left: 0;
+            margin-top: -9px;
             z-index: 1;
         }
     </style>
@@ -184,6 +183,11 @@
             const isDragging = useRef(false);
             const dragStart = useRef({ x: 0, y: 0 });
 
+            // Scroll to top when step changes
+            useEffect(() => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }, [step]);
+
             // Handle image upload
             const handleImageUpload = (e) => {
                 const file = e.target.files[0];
@@ -253,7 +257,6 @@
                 advice.push("【ホワイトニング効果を最大化するためのアドバイス】");
 
                 // ★ Positive Feedback (Compliment) Logic
-                // Use color values to deterministically pick a compliment
                 const compliments = [
                     "まず拝見して素敵だなと思ったのが、歯並びがとても整っていらっしゃることです！ホワイトニング映えする美しい口元ですね。",
                     "歯の形がとても綺麗で、笑った時のラインが素敵です。白くすることでさらに魅力的な笑顔になりますよ。",
@@ -625,13 +628,13 @@
             }, [step, sessions, processWhitening]);
 
             return (
-                <div className="min-h-screen flex flex-col items-center py-8 px-4 max-w-4xl mx-auto">
-                    <header className="mb-6 text-center">
-                        <h1 className="text-2xl font-bold text-gray-800">🦷 Whitening Sim</h1>
-                        <p className="text-sm text-gray-500">AI搭載 ホワイトニング予測</p>
+                <div className="min-h-screen flex flex-col items-center py-6 px-3 md:py-8 md:px-4 max-w-4xl mx-auto font-sans">
+                    <header className="mb-4 md:mb-6 text-center">
+                        <h1 className="text-xl md:text-2xl font-bold text-gray-800">🦷 Whitening Sim</h1>
+                        <p className="text-xs md:text-sm text-gray-500">AI搭載 ホワイトニング予測</p>
                     </header>
 
-                    <main className="w-full bg-white rounded-xl shadow-lg p-4 relative">
+                    <main className="w-full bg-white rounded-xl shadow-lg p-3 md:p-6 relative">
                         {isProcessing && (
                             <div className="absolute inset-0 bg-white/50 z-50 flex items-center justify-center rounded-xl">
                                 <div className="spinner"></div>
@@ -639,23 +642,24 @@
                         )}
 
                         {step === 1 && (
-                            <div className="flex flex-col items-center justify-center py-20 border-2 border-dashed border-gray-300 rounded-lg hover:bg-pink-50 transition">
-                                <svg className="w-20 h-20 text-pink-300 mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                                <label className="cursor-pointer bg-pink-400 hover:bg-pink-500 text-white font-semibold py-4 px-10 rounded-full shadow-md transition transform hover:scale-105 text-xl">
+                            <div className="flex flex-col items-center justify-center py-12 md:py-20 border-2 border-dashed border-gray-300 rounded-lg hover:bg-pink-50 transition">
+                                <svg className="w-16 h-16 md:w-20 md:h-20 text-pink-300 mb-4 md:mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                <label className="cursor-pointer bg-pink-400 hover:bg-pink-500 text-white font-semibold py-3 px-8 md:py-4 md:px-10 rounded-full shadow-md transition transform hover:scale-105 text-lg md:text-xl">
                                     写真をアップロード
                                     <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
                                 </label>
-                                <p className="mt-6 text-sm text-gray-400 text-center">※顔全体または口元の写真を選択してください<br/>※データはサーバーに送信されません</p>
+                                <p className="mt-4 md:mt-6 text-xs md:text-sm text-gray-400 text-center">※顔全体または口元の写真を選択してください<br/>※データはサーバーに送信されません</p>
                             </div>
                         )}
 
                         {step === 1.5 && originalImage && (
                             <div className="flex flex-col items-center w-full max-w-2xl mx-auto">
-                                <h2 className="font-semibold text-gray-700 text-lg mb-4">歯が大きく中央に映るように調整してください</h2>
+                                <h2 className="font-semibold text-gray-700 text-base md:text-lg mb-2 md:mb-4">歯が大きく中央に映るように調整してください</h2>
                                 
                                 <div 
-                                    className="crop-container w-full h-80 md:h-96 relative bg-gray-900 overflow-hidden mb-6 flex items-center justify-center"
+                                    className="crop-container w-full relative bg-gray-900 overflow-hidden mb-4 md:mb-6 flex items-center justify-center rounded-lg shadow-inner"
                                     ref={cropContainerRef}
+                                    style={{ height: '300px' }} // Fixed height for mobile, controlled via CSS/style
                                     onMouseDown={handleCropDragStart}
                                     onMouseMove={handleCropDragMove}
                                     onMouseUp={handleCropDragEnd}
@@ -686,8 +690,8 @@
                                     </div>
                                 </div>
 
-                                <div className="w-full mb-6 px-4">
-                                    <label className="text-sm text-gray-500 mb-2 flex justify-between">
+                                <div className="w-full mb-4 md:mb-6 px-2 md:px-4">
+                                    <label className="text-xs md:text-sm text-gray-500 mb-2 flex justify-between">
                                         <span>拡大（ズーム）</span>
                                         <span>{cropScale.toFixed(1)}x</span>
                                     </label>
@@ -696,18 +700,18 @@
                                         value={cropScale} onChange={(e) => setCropScale(Number(e.target.value))}
                                         className="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer"
                                     />
-                                    <p className="text-xs text-gray-400 mt-2 text-center">ドラッグして位置を調整できます</p>
+                                    <p className="text-[10px] md:text-xs text-gray-400 mt-2 text-center">ドラッグして位置を調整できます</p>
                                 </div>
 
                                 <button 
                                     onClick={confirmCrop}
-                                    className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-4 px-6 rounded-xl shadow-lg transition text-lg mb-3"
+                                    className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 md:py-4 px-6 rounded-xl shadow-lg transition text-base md:text-lg mb-2 md:mb-3"
                                 >
                                     この位置で決定
                                 </button>
                                 <button 
                                     onClick={handleReset}
-                                    className="text-gray-500 hover:text-gray-700 font-medium transition text-sm py-2"
+                                    className="text-gray-500 hover:text-gray-700 font-medium transition text-xs md:text-sm py-2"
                                 >
                                     キャンセル
                                 </button>
@@ -715,39 +719,20 @@
                         )}
 
                         {step >= 2 && image && (
-                            <div className={`canvas-container ${step === 1 ? 'hidden' : ''}`} ref={containerRef}>
-                                <canvas ref={originalCanvasRef} className="block" />
-                                <canvas 
-                                    ref={maskCanvasRef} 
-                                    className={`absolute top-0 left-0 z-10 ${step === 2 ? 'opacity-70' : 'visually-hidden'}`}
-                                    onMouseDown={handleStart}
-                                    onMouseMove={handleMove}
-                                    onMouseUp={handleEnd}
-                                    onMouseLeave={handleEnd}
-                                    onTouchStart={handleStart}
-                                    onTouchMove={handleMove}
-                                    onTouchEnd={handleEnd}
-                                />
-                                <canvas ref={resultCanvasRef} className={`absolute top-0 left-0 z-20 ${step === 3 ? '' : 'hidden'}`} />
-                            </div>
-                        )}
-
-                        {step === 2 && (
-                            <div className="flex flex-col items-center animate-fade-in w-full max-w-2xl mx-auto">
-                                
-                                {/* AI Diagnosis Block - Step 2 */}
-                                {analysis.shade && (
-                                    <div className="w-full mb-8 flex gap-4 items-start animate-fade-in">
-                                        <div className="flex-shrink-0 w-16 h-16">
+                            <div className="w-full max-w-2xl mx-auto">
+                                {/* Step 2 Diagnosis - MOVED ABOVE START BUTTON */}
+                                {step === 2 && analysis.shade && (
+                                    <div className="w-full mb-4 md:mb-6 flex gap-3 md:gap-4 items-start animate-fade-in">
+                                        <div className="flex-shrink-0 w-12 h-12 md:w-16 md:h-16">
                                             <DentalAssistantIcon />
                                         </div>
                                         <div className="flex-grow">
-                                            <div className="chat-bubble p-6 bg-white">
-                                                <h3 className="font-bold text-gray-800 text-base mb-2">歯科助手AIの診断</h3>
-                                                <p className="text-gray-700 text-base mb-3">
-                                                    現在の歯のトーンは <span className="font-bold text-pink-600 text-xl">{analysis.shade}</span> ですね。
+                                            <div className="chat-bubble p-4 md:p-6 bg-white">
+                                                <h3 className="font-bold text-gray-800 text-sm md:text-base mb-1 md:mb-2">歯科助手AIの診断</h3>
+                                                <p className="text-gray-700 text-sm md:text-base mb-2 md:mb-3">
+                                                    現在の歯のトーンは <span className="font-bold text-pink-600 text-lg md:text-xl">{analysis.shade}</span> ですね。
                                                 </p>
-                                                <p className="text-gray-600 text-sm leading-7 whitespace-pre-wrap">
+                                                <p className="text-gray-600 text-xs md:text-sm leading-6 md:leading-7 whitespace-pre-wrap">
                                                     {analysis.comment}
                                                 </p>
                                             </div>
@@ -755,43 +740,64 @@
                                     </div>
                                 )}
 
-                                <div className="mb-4 flex justify-between w-full items-center">
-                                    <h2 className="font-bold text-gray-700 text-xl">歯を選択してください</h2>
+                                <div className={`canvas-container ${step === 1 ? 'hidden' : ''} mb-4`} ref={containerRef}>
+                                    <canvas ref={originalCanvasRef} className="block" />
+                                    <canvas 
+                                        ref={maskCanvasRef} 
+                                        className={`absolute top-0 left-0 z-10 ${step === 2 ? 'opacity-70' : 'visually-hidden'}`}
+                                        onMouseDown={handleStart}
+                                        onMouseMove={handleMove}
+                                        onMouseUp={handleEnd}
+                                        onMouseLeave={handleEnd}
+                                        onTouchStart={handleStart}
+                                        onTouchMove={handleMove}
+                                        onTouchEnd={handleEnd}
+                                    />
+                                    <canvas ref={resultCanvasRef} className={`absolute top-0 left-0 z-20 ${step === 3 ? '' : 'hidden'}`} />
+                                </div>
+                            </div>
+                        )}
+
+                        {step === 2 && (
+                            <div className="flex flex-col items-center animate-fade-in w-full max-w-2xl mx-auto">
+                                
+                                <div className="mb-3 md:mb-4 flex justify-between w-full items-center">
+                                    <h2 className="font-bold text-gray-700 text-lg md:text-xl">歯を選択してください</h2>
                                     <button 
                                         onClick={undo}
                                         disabled={history.length <= 1}
-                                        className={`text-sm px-5 py-2 rounded-lg border font-medium ${history.length <= 1 ? 'text-gray-300 border-gray-200' : 'text-gray-600 border-gray-300 hover:bg-gray-100'}`}
+                                        className={`text-xs md:text-sm px-4 md:px-5 py-2 rounded-lg border font-medium ${history.length <= 1 ? 'text-gray-300 border-gray-200' : 'text-gray-600 border-gray-300 hover:bg-gray-100'}`}
                                     >
                                         ↩ 元に戻す
                                     </button>
                                 </div>
 
-                                <div className="flex w-full gap-3 mb-8 bg-white p-2 rounded-xl border border-pink-100 shadow-sm">
+                                <div className="flex w-full gap-2 md:gap-3 mb-6 md:mb-8 bg-white p-1.5 md:p-2 rounded-xl border border-pink-100 shadow-sm">
                                     <button 
                                         onClick={() => setTool('wand')}
-                                        className={`flex-1 py-3 rounded-lg text-base font-bold transition ${tool === 'wand' ? 'bg-pink-100 text-pink-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                                        className={`flex-1 py-2 md:py-3 rounded-lg text-sm md:text-base font-bold transition ${tool === 'wand' ? 'bg-pink-100 text-pink-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
                                     >
                                         🪄 自動選択
                                     </button>
                                     <button 
                                         onClick={() => setTool('brush')}
-                                        className={`flex-1 py-3 rounded-lg text-base font-bold transition ${tool === 'brush' ? 'bg-pink-100 text-pink-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                                        className={`flex-1 py-2 md:py-3 rounded-lg text-sm md:text-base font-bold transition ${tool === 'brush' ? 'bg-pink-100 text-pink-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
                                     >
                                         🖌️ 手動修正
                                     </button>
                                     <button 
                                         onClick={() => setTool('eraser')}
-                                        className={`flex-1 py-3 rounded-lg text-base font-bold transition ${tool === 'eraser' ? 'bg-pink-100 text-pink-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                                        className={`flex-1 py-2 md:py-3 rounded-lg text-sm md:text-base font-bold transition ${tool === 'eraser' ? 'bg-pink-100 text-pink-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
                                     >
                                         🧹 消す
                                     </button>
                                 </div>
                                 
                                 {tool === 'wand' ? (
-                                    <div className="w-full mb-10 bg-white p-6 rounded-xl border border-pink-50 shadow-sm">
-                                        <div className="flex justify-between mb-3">
-                                            <label className="text-base font-medium text-gray-700">選択範囲の感度（許容誤差）</label>
-                                            <span className="text-base text-pink-600 font-bold">{tolerance}</span>
+                                    <div className="w-full mb-6 md:mb-10 bg-white p-4 md:p-6 rounded-xl border border-pink-50 shadow-sm">
+                                        <div className="flex justify-between mb-2 md:mb-3">
+                                            <label className="text-sm md:text-base font-medium text-gray-700">選択範囲の感度（許容誤差）</label>
+                                            <span className="text-sm md:text-base text-pink-600 font-bold">{tolerance}</span>
                                         </div>
                                         <input 
                                             type="range" min="5" max="100" 
@@ -799,8 +805,8 @@
                                             className="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer"
                                         />
 
-                                        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <div className="flex items-center bg-pink-50 p-4 rounded-lg border border-pink-100 transition hover:bg-pink-100">
+                                        <div className="mt-4 md:mt-6 grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+                                            <div className="flex items-center bg-pink-50 p-3 md:p-4 rounded-lg border border-pink-100 transition hover:bg-pink-100">
                                                 <input 
                                                     type="checkbox" 
                                                     id="contiguous"
@@ -808,11 +814,11 @@
                                                     onChange={(e) => setIsContiguous(!e.target.checked)}
                                                     className="w-5 h-5 text-pink-600 rounded focus:ring-pink-500 cursor-pointer accent-pink-500"
                                                 />
-                                                <label htmlFor="contiguous" className="ml-3 text-sm font-bold text-gray-700 cursor-pointer select-none">
+                                                <label htmlFor="contiguous" className="ml-2 md:ml-3 text-sm font-bold text-gray-700 cursor-pointer select-none">
                                                     全歯選択モード（離れた場所も）
                                                 </label>
                                             </div>
-                                            <div className="flex items-center bg-white p-4 rounded-lg border border-gray-200 transition hover:bg-gray-50">
+                                            <div className="flex items-center bg-white p-3 md:p-4 rounded-lg border border-gray-200 transition hover:bg-gray-50">
                                                 <input 
                                                     type="checkbox" 
                                                     id="smartMask"
@@ -820,12 +826,12 @@
                                                     onChange={(e) => setSmartMask(e.target.checked)}
                                                     className="w-5 h-5 text-green-500 rounded focus:ring-green-500 cursor-pointer accent-green-500"
                                                 />
-                                                <label htmlFor="smartMask" className="ml-3 text-sm font-bold text-gray-700 cursor-pointer select-none">
+                                                <label htmlFor="smartMask" className="ml-2 md:ml-3 text-sm font-bold text-gray-700 cursor-pointer select-none">
                                                     AI歯認識（唇・肌を除外）
                                                 </label>
                                             </div>
                                         </div>
-                                        <p className="text-sm text-gray-500 mt-4 leading-relaxed bg-gray-50 p-3 rounded-lg">
+                                        <p className="text-xs md:text-sm text-gray-500 mt-3 md:mt-4 leading-relaxed bg-gray-50 p-3 rounded-lg">
                                             💡 <strong>ヒント:</strong><br/>
                                             {!isContiguous 
                                                 ? "画像全体から似た色の部分を一括選択します。歯の色が均一な場合に便利です。" 
@@ -834,8 +840,8 @@
                                         </p>
                                     </div>
                                 ) : (
-                                    <div className="w-full mb-10 bg-white p-6 rounded-xl border border-pink-50 shadow-sm">
-                                        <label className="text-base font-medium text-gray-700 mb-3 block">ブラシサイズ</label>
+                                    <div className="w-full mb-6 md:mb-10 bg-white p-4 md:p-6 rounded-xl border border-pink-50 shadow-sm">
+                                        <label className="text-sm md:text-base font-medium text-gray-700 mb-2 md:mb-3 block">ブラシサイズ</label>
                                         <input 
                                             type="range" min="5" max="50" 
                                             value={brushSize} onChange={(e) => setBrushSize(Number(e.target.value))}
@@ -846,14 +852,14 @@
 
                                 <button 
                                     onClick={() => setStep(3)}
-                                    className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold text-lg py-5 px-6 rounded-2xl shadow-lg transition transform hover:scale-105 active:scale-95"
+                                    className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold text-base md:text-lg py-4 md:py-5 px-6 rounded-2xl shadow-lg transition transform hover:scale-105 active:scale-95"
                                 >
                                     シミュレーション開始 ✨
                                 </button>
                                 
                                 <button 
                                     onClick={handleReset}
-                                    className="mt-6 text-gray-400 hover:text-red-500 font-medium transition flex items-center gap-2 text-sm py-2 px-4 rounded-lg hover:bg-red-50"
+                                    className="mt-4 md:mt-6 text-gray-400 hover:text-red-500 font-medium transition flex items-center gap-2 text-xs md:text-sm py-2 px-4 rounded-lg hover:bg-red-50"
                                 >
                                     ✕ 写真を取り消して選び直す
                                 </button>
@@ -862,13 +868,13 @@
 
                         {step === 3 && (
                             <div className="flex flex-col items-center animate-fade-in w-full max-w-2xl mx-auto">
-                                <div className="w-full flex justify-between items-end mb-4">
-                                    <h2 className="font-bold text-gray-800 text-xl">シミュレーション結果</h2>
-                                    <span className="text-pink-600 font-bold bg-pink-50 px-3 py-1 rounded text-base">施術 {sessions} 回目</span>
+                                <div className="w-full flex justify-between items-end mb-3 md:mb-4">
+                                    <h2 className="font-bold text-gray-800 text-lg md:text-xl">シミュレーション結果</h2>
+                                    <span className="text-pink-600 font-bold bg-pink-50 px-2 md:px-3 py-1 rounded text-sm md:text-base">施術 {sessions} 回目</span>
                                 </div>
 
-                                <div className="w-full bg-white p-6 rounded-xl border border-pink-100 mb-8 shadow-sm">
-                                    <label className="flex justify-between text-base font-medium text-gray-700 mb-4">
+                                <div className="w-full bg-white p-4 md:p-6 rounded-xl border border-pink-100 mb-6 md:mb-8 shadow-sm">
+                                    <label className="flex justify-between text-sm md:text-base font-medium text-gray-700 mb-3 md:mb-4">
                                         <span>施術回数イメージ</span>
                                         <span>24回</span>
                                     </label>
@@ -878,22 +884,22 @@
                                         className="w-full h-3 bg-gradient-to-r from-pink-100 to-white border border-pink-200 rounded-lg appearance-none cursor-pointer slider-thumb"
                                         style={{backgroundImage: 'linear-gradient(to right, #fce7f3, #ffffff)'}}
                                     />
-                                    <div className="flex justify-between text-sm text-gray-400 mt-2">
+                                    <div className="flex justify-between text-xs md:text-sm text-gray-400 mt-2">
                                         <span>1回</span>
                                         <span>12回</span>
                                         <span>24回</span>
                                     </div>
                                 </div>
 
-                                {/* AI Advice Block for Results - Enlarged */}
+                                {/* AI Advice Block for Results - PLACED HERE AS REQUESTED (Between Slider and CTA) */}
                                 {analysis.advice && (
-                                    <div className="w-full mb-8 flex gap-4 items-start animate-fade-in">
-                                        <div className="flex-shrink-0 w-16 h-16">
+                                    <div className="w-full mb-6 md:mb-8 flex gap-3 md:gap-4 items-start animate-fade-in">
+                                        <div className="flex-shrink-0 w-12 h-12 md:w-16 md:h-16">
                                             <DentalAssistantIcon />
                                         </div>
                                         <div className="flex-grow">
-                                            <div className="chat-bubble p-6 bg-white">
-                                                <p className="text-gray-700 text-sm leading-7 whitespace-pre-wrap font-medium">
+                                            <div className="chat-bubble p-4 md:p-6 bg-white">
+                                                <p className="text-gray-700 text-xs md:text-sm leading-6 md:leading-7 whitespace-pre-wrap font-medium">
                                                     {analysis.advice}
                                                 </p>
                                             </div>
@@ -901,20 +907,20 @@
                                     </div>
                                 )}
                                 
-                                <div className="w-full mb-8">
+                                <div className="w-full mb-6 md:mb-8">
                                     <button 
                                         onClick={() => window.open('https://lin.ee/vsCjvTa', '_blank')}
-                                        className="cta-button block w-full bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white font-bold text-2xl py-6 rounded-2xl shadow-xl text-center transition transform active:scale-95 flex items-center justify-center gap-3"
+                                        className="cta-button block w-full bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white font-bold text-xl md:text-2xl py-5 md:py-6 rounded-2xl shadow-xl text-center transition transform active:scale-95 flex items-center justify-center gap-2 md:gap-3"
                                     >
-                                        <span className="text-3xl">📅</span> 無料ホワイトニング体験はこちら
+                                        <span className="text-2xl md:text-3xl">📅</span> 無料ホワイトニング体験はこちら
                                     </button>
-                                    <p className="text-center text-base font-bold text-gray-500 mt-4">まずは無料でお試し</p>
-                                    <p className="text-xs text-gray-400 mt-3 text-center leading-relaxed">※本アプリは画像処理によるシミュレーションであり、実際の施術効果を保証するものではありません。<br/>効果には個人差があります。</p>
+                                    <p className="text-center text-sm md:text-base font-bold text-gray-500 mt-3 md:mt-4">まずは無料でお試し</p>
+                                    <p className="text-[10px] md:text-xs text-gray-400 mt-2 md:mt-3 text-center leading-relaxed">※本アプリは画像処理によるシミュレーションであり、実際の施術効果を保証するものではありません。<br/>効果には個人差があります。</p>
                                 </div>
 
                                 <button 
                                     onClick={handleReset}
-                                    className="mt-2 text-gray-500 hover:text-gray-800 font-medium transition flex items-center gap-2 text-base py-3 px-6 rounded-lg hover:bg-gray-100"
+                                    className="mt-2 text-gray-500 hover:text-gray-800 font-medium transition flex items-center gap-2 text-sm md:text-base py-3 px-6 rounded-lg hover:bg-gray-100"
                                 >
                                     別の写真で試す
                                 </button>
@@ -922,7 +928,7 @@
                         )}
                     </main>
 
-                    <footer className="mt-12 text-sm text-gray-400 text-center">
+                    <footer className="mt-8 md:mt-12 text-xs md:text-sm text-gray-400 text-center">
                         <p>※本アプリは画像処理によるシミュレーションであり、実際の施術効果を保証するものではありません。</p>
                         <p className="mt-2">&copy; 2026 Whitening Sim Demo</p>
                     </footer>
