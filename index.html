@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ホワイトニング・シミュレーター</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Base background changed to very light pink */
+        body { font-family: 'Noto Sans JP', sans-serif; background-color: #fff5f7; }
+        .canvas-container { 
+            position: relative; 
+            overflow: hidden;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            background-color: #fff0f5; /* Lighter pink background for canvas area */
+            cursor: crosshair;
+            touch-action: none; /* Prevent scrolling on touch */
+            margin-bottom: 1.5rem;
+            /* Center the canvas in container */
+            display: flex;
+            justify-content: center;
+            background-image: radial-gradient(#fbcfe8 1px, transparent 1px); /* Pink dots */
+            background-size: 20px 20px;
+        }
+        .crop-container {
+            overflow: hidden;
+            background-color: #333;
+            cursor: grab;
+            touch-action: none;
+            position: relative;
+            border-radius: 0.5rem;
+        }
+        .crop-container:active {
+            cursor: grabbing;
+        }
+        .visually-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+        canvas { display: block; max-width: 100%; }
+        /* Custom slider thumb color change to Pink */
+        .slider-thumb::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #ec4899; /* Pink-500 */
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #ec4899; /* Pink-500 */
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes pulse-subtle {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        .cta-button {
+            animation: pulse-subtle 2s infinite ease-in-out;
+        }
+        /* Chat bubble styles */
+        .chat-bubble {
+            position: relative;
+            background: #ffffff;
+            border-radius: .8em; /* Rounded corners */
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            border: 2px solid #fce7f3; /* Thicker Pink border */
+        }
+        .chat-bubble:after {
+            content: '';
+            position: absolute;
+            left: 24px;
+            top: 100%;
+            width: 0;
+            height: 0;
+            border: 12px solid transparent;
+            border-top-color: #fce7f3; /* Match border color */
+            border-bottom: 0;
+            margin-left: -12px;
+            margin-bottom: -12px;
+        }
+        /* Inner arrow for border effect */
+        .chat-bubble:before {
+            content: '';
+            position: absolute;
+            left: 24px;
+            top: 100%;
+            width: 0;
+            height: 0;
+            border: 9px solid transparent;
+            border-top-color: #ffffff;
+            border-bottom: 0;
+            margin-left: -9px;
+            margin-bottom: -9px;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef, useEffect, useCallback } = React;
+
+        // Custom Dental Assistant Icon Component
+        const DentalAssistantIcon = () => (
+            <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-md" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="50" cy="50" r="50" fill="#FCE7F3" />
+                {/* Hair Back */}
+                <path d="M25 35C15 45 15 70 25 80L75 80C85 70 85 45 75 35C65 15 35 15 25 35Z" fill="#5D4037"/>
+                {/* Face Shape */}
+                <path d="M30 40C30 30 70 30 70 40V60C70 75 30 75 30 60V40Z" fill="#FFE0BD" />
+                {/* Neck */}
+                <rect x="42" y="70" width="16" height="15" fill="#FFE0BD" />
+                {/* Bangs */}
+                <path d="M25 40C25 40 35 25 50 25C65 25 75 40 75 40C75 40 65 35 50 35C35 35 25 40 25 40Z" fill="#5D4037"/>
+                {/* Eyes */}
+                <circle cx="40" cy="52" r="3" fill="#3E2723" />
+                <circle cx="60" cy="52" r="3" fill="#3E2723" />
+                {/* Smile */}
+                <path d="M42 62Q50 66 58 62" stroke="#D84315" strokeWidth="2" strokeLinecap="round" />
+                {/* Uniform */}
+                <path d="M20 90C20 78 80 78 80 90V100H20V90Z" fill="#EC4899" />
+                <path d="M50 82L50 92" stroke="#DB2777" strokeWidth="1"/>
+                <path d="M20 90 L35 80 L65 80 L80 90" fill="none" stroke="#FCE7F3" strokeWidth="2"/>
+            </svg>
+        );
+
+        function App() {
+            const [image, setImage] = useState(null);
+            const [step, setStep] = useState(1); // 1: Upload, 1.5: Crop, 2: Masking, 3: Result
+            const [tool, setTool] = useState('wand'); // 'wand' (auto), 'brush', 'eraser'
+            const [brushSize, setBrushSize] = useState(20);
+            const [tolerance, setTolerance] = useState(30); // For magic wand
+            const [isContiguous, setIsContiguous] = useState(true); // Magic wand mode
+            const [smartMask, setSmartMask] = useState(true); // Smart detection filter
+            const [sessions, setSessions] = useState(1);
+            const [history, setHistory] = useState([]); // Undo history
+            const [isProcessing, setIsProcessing] = useState(false);
+            
+            // State to track if canvas has been initialized for current image
+            const [isCanvasReady, setIsCanvasReady] = useState(false);
+
+            // Analysis Data
+            const [analysis, setAnalysis] = useState({ shade: '', comment: '', advice: '' });
+
+            // Crop State
+            const [cropScale, setCropScale] = useState(1);
+            const [cropPos, setCropPos] = useState({ x: 0, y: 0 });
+            const [originalImage, setOriginalImage] = useState(null); // Keep original for cropping
+            
+            // Refs
+            const originalCanvasRef = useRef(null);
+            const maskCanvasRef = useRef(null);
+            const resultCanvasRef = useRef(null);
+            const containerRef = useRef(null);
+            const cropContainerRef = useRef(null);
+
+            // Drawing state
+            const isDrawing = useRef(false);
+            const lastPos = useRef({ x: 0, y: 0 });
+            
+            // Drag state for cropping
+            const isDragging = useRef(false);
+            const dragStart = useRef({ x: 0, y: 0 });
+
+            // Handle image upload
+            const handleImageUpload = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        setOriginalImage(img); // Save original
+                        setCropScale(1);
+                        setCropPos({ x: 0, y: 0 });
+                        setStep(1.5); // Go to Crop step first
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+                e.target.value = '';
+            };
+
+            const handleReset = () => {
+                setImage(null);
+                setOriginalImage(null);
+                setStep(1);
+                setHistory([]);
+                setSessions(1);
+                setIsCanvasReady(false);
+                setAnalysis({ shade: '', comment: '', advice: '' });
+            };
+
+            // --- Analysis Logic ---
+            const analyzeOralCondition = (ctx, width, height) => {
+                // Heuristic analysis based on center 50% of the image
+                const startX = Math.floor(width * 0.25);
+                const startY = Math.floor(height * 0.25);
+                const w = Math.floor(width * 0.5);
+                const h = Math.floor(height * 0.5);
+                
+                const imageData = ctx.getImageData(startX, startY, w, h);
+                const data = imageData.data;
+                
+                let rTotal = 0, gTotal = 0, bTotal = 0;
+                let pixelCount = 0;
+
+                for (let i = 0; i < data.length; i += 4) {
+                    rTotal += data[i];
+                    gTotal += data[i+1];
+                    bTotal += data[i+2];
+                    pixelCount++;
+                }
+
+                const r = rTotal / pixelCount;
+                const g = gTotal / pixelCount;
+                const b = bTotal / pixelCount;
+                
+                // Brightness (0-255)
+                const brightness = (r * 0.299 + g * 0.587 + b * 0.114);
+                
+                // Estimate Shade (S2 ~ S40)
+                let shadeVal = Math.floor(40 - ((brightness - 80) / 160 * 38));
+                shadeVal = Math.max(2, Math.min(40, shadeVal));
+                
+                let comments = [];
+                let advice = [];
+                
+                // Advice Header
+                advice.push("【ホワイトニング効果を最大化するためのアドバイス】");
+
+                // ★ Positive Feedback (Compliment) Logic
+                // Use color values to deterministically pick a compliment
+                const compliments = [
+                    "まず拝見して素敵だなと思ったのが、歯並びがとても整っていらっしゃることです！ホワイトニング映えする美しい口元ですね。",
+                    "歯の形がとても綺麗で、笑った時のラインが素敵です。白くすることでさらに魅力的な笑顔になりますよ。",
+                    "全体的にエナメル質のキメが整っていて、とても美しい歯をされていますね。",
+                    "歯の大きさが均一でバランスが良く、とても上品な印象を受けます。"
+                ];
+                const complimentIndex = Math.floor(r + g + b) % compliments.length;
+                comments.push(compliments[complimentIndex]);
+
+                // 1. Gum Health (Redness)
+                if (r > g * 1.35 && r > b * 1.4) {
+                    comments.push("現在、歯肉に少し赤みが見られ、軽度の歯肉炎の可能性があります。");
+                    comments.push("当店のホワイトニング溶剤は刺激が少なく、しみない仕様ですのでご安心ください。ただし、歯肉が引き締まっている方がホワイトニング後の歯の美しさがより際立ちます。");
+                    advice.push("●歯肉ケアのポイント\n歯ブラシの毛先を「歯と歯肉の境目」に優しく当てて磨きましょう。歯周ポケットの汚れもかき出せる「極細毛」の歯ブラシの使用がおすすめです。健康的なピンク色の歯肉を取り戻すことで、口元全体の印象がさらに明るくなります。");
+                } else {
+                    comments.push("歯肉は淡いピンク色で引き締まっており、非常に健康的な状態です。素晴らしいですね！");
+                    comments.push("この健康な状態であれば、ホワイトニング後の仕上がりも非常に美しくなります。");
+                }
+
+                // 2. Tartar/Stains (Yellowness/Darkness)
+                const yellowness = (r + g) / 2 - b;
+                
+                if (yellowness > 35) {
+                    comments.push("全体的にエナメル質の黄ばみや、ステイン（着色汚れ）の沈着が見受けられます。");
+                    comments.push("これは日々の生活による自然な変化ですが、当店のホワイトニングで非常に効果が出やすいタイプです。");
+                    advice.push("●着色汚れ対策（重要！）\n普段のケアに「ポリリン酸ナトリウム」が配合された歯磨き粉を取り入れてみてください。ポリリン酸はステインを浮かせて落とす効果が高く、白い歯を長く保つのに最適です。\n\n●嬉しいお知らせ\n当店のホワイトニングは【食事制限が一切ありません】。施術直後から飲食可能ですので、ストレスフリーに白い歯を目指しましょう！");
+                } else if (brightness < 120) {
+                    comments.push("歯の表面や歯間部に、プラーク（歯垢）や歯石が付着している可能性があります。");
+                    comments.push("歯石がある状態でもホワイトニングは可能ですが、まずは汚れをしっかり落とすことが白さへの近道です。");
+                    advice.push("●歯垢除去ケア\n手磨きよりも高い除去力を持つ「音波振動歯ブラシ」の使用をお勧めします。微細な振動で歯垢を効率的に除去し、ツルツルの表面に仕上げてくれます。\n\n●プロフェッショナルケアの推奨\nホワイトニングと合わせて歯科医院でのクリーニング（PMTC）を受けると、歯の表面がつるつるになり、光の反射でさらに輝いて見えます。");
+                } else {
+                    comments.push("表面の汚れは少なく、ツヤのある大変美しい状態です。");
+                    comments.push("表面が滑らかなので、ホワイトニングの効果もムラなく均一に出やすいでしょう。");
+                    advice.push("●さらに輝きを増すために\n今の美しい状態を維持するために、ステインの再付着を防ぐ「ポリリン酸配合」のホワイトニング用歯磨き粉の使用を強くお勧めします。コーティング作用により、透明感のある白さが長続きします。");
+                }
+
+                setAnalysis({
+                    shade: `S${shadeVal}`,
+                    comment: comments.join("\n\n"),
+                    advice: advice.join("\n\n")
+                });
+            };
+
+            // --- Cropping Logic ---
+            const handleCropDragStart = (e) => {
+                isDragging.current = true;
+                const clientX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+                const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+                dragStart.current = { x: clientX - cropPos.x, y: clientY - cropPos.y };
+            };
+
+            const handleCropDragMove = (e) => {
+                if (!isDragging.current) return;
+                e.preventDefault();
+                const clientX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+                const clientY = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+                setCropPos({
+                    x: clientX - dragStart.current.x,
+                    y: clientY - dragStart.current.y
+                });
+            };
+
+            const handleCropDragEnd = () => {
+                isDragging.current = false;
+            };
+
+            const confirmCrop = () => {
+                if (!originalImage || !cropContainerRef.current) return;
+                
+                const containerRect = cropContainerRef.current.getBoundingClientRect();
+                const viewW = containerRect.width;
+                const viewH = containerRect.height;
+                
+                const canvas = document.createElement('canvas');
+                canvas.width = viewW; 
+                canvas.height = viewH;
+                const ctx = canvas.getContext('2d');
+                
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                const cx = canvas.width / 2;
+                const cy = canvas.height / 2;
+                
+                ctx.save();
+                ctx.translate(cx + cropPos.x, cy + cropPos.y);
+                ctx.scale(cropScale, cropScale);
+                
+                const ratio = Math.min(viewW / originalImage.width, viewH / originalImage.height) * 0.8;
+                const drawW = originalImage.width * ratio;
+                const drawH = originalImage.height * ratio;
+                
+                ctx.drawImage(originalImage, -drawW/2, -drawH/2, drawW, drawH);
+                ctx.restore();
+                
+                // Analyze immediately after drawing to context
+                analyzeOralCondition(ctx, viewW, viewH);
+
+                const newImg = new Image();
+                newImg.onload = () => {
+                    setImage(newImg);
+                    setIsCanvasReady(false); // Reset canvas state for new image
+                    setStep(2);
+                    setHistory([]);
+                };
+                newImg.src = canvas.toDataURL();
+            };
+
+            // Undo/History Logic
+            const saveHistory = () => {
+                const maskCanvas = maskCanvasRef.current;
+                if (!maskCanvas) return;
+                
+                const newHistory = [...history, maskCanvas.toDataURL()];
+                if (newHistory.length > 10) newHistory.shift();
+                setHistory(newHistory);
+            };
+
+            const undo = () => {
+                if (history.length <= 1) return; 
+                
+                const prevHistory = [...history];
+                prevHistory.pop(); 
+                const lastState = prevHistory[prevHistory.length - 1];
+                
+                const img = new Image();
+                img.onload = () => {
+                    const ctx = maskCanvasRef.current.getContext('2d');
+                    ctx.clearRect(0, 0, maskCanvasRef.current.width, maskCanvasRef.current.height);
+                    ctx.drawImage(img, 0, 0);
+                };
+                img.src = lastState;
+                
+                setHistory(prevHistory);
+            };
+
+            // Initialize canvases for Step 2+
+            useEffect(() => {
+                if (step >= 2 && image && originalCanvasRef.current && maskCanvasRef.current && resultCanvasRef.current) {
+                    // Only run initialization if not ready yet
+                    if (!isCanvasReady) {
+                        const maxWidth = Math.min(1000, window.innerWidth - 32); 
+                        const scale = maxWidth / image.width;
+                        const width = maxWidth;
+                        const height = image.height * scale;
+
+                        [originalCanvasRef.current, maskCanvasRef.current, resultCanvasRef.current].forEach(canvas => {
+                            canvas.width = image.width;
+                            canvas.height = image.height;
+                            canvas.style.width = `${width}px`;
+                            canvas.style.height = `${height}px`;
+                        });
+
+                        const ctx = originalCanvasRef.current.getContext('2d');
+                        ctx.drawImage(image, 0, 0);
+
+                        const maskCtx = maskCanvasRef.current.getContext('2d');
+                        maskCtx.clearRect(0, 0, image.width, image.height);
+                        
+                        // Mask Color set to Pink for theme
+                        maskCtx.fillStyle = 'rgba(236, 72, 153, 0.5)'; // Pink-500 equivalent
+                        
+                        saveHistory();
+                        setIsCanvasReady(true);
+                    }
+                }
+            }, [image, step, isCanvasReady]);
+
+            // --- Heuristic: Is this pixel "Tooth-like"? ---
+            const isToothLike = (r, g, b) => {
+                if ((r + g + b) < 100) return false;
+                if (r > g * 1.5) return false;
+                const max = Math.max(r, g, b);
+                const min = Math.min(r, g, b);
+                if (max === 0) return false;
+                const saturation = (max - min) / max;
+                if (saturation > 0.55) return false;
+                return true;
+            };
+
+            const floodFill = (startX, startY) => {
+                const canvas = originalCanvasRef.current;
+                const maskCanvas = maskCanvasRef.current;
+                const ctx = canvas.getContext('2d');
+                const maskCtx = maskCanvas.getContext('2d');
+                const w = canvas.width;
+                const h = canvas.height;
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const maskData = maskCtx.getImageData(0, 0, w, h);
+                const data = imgData.data;
+                const mData = maskData.data;
+                const startPos = (startY * w + startX) * 4;
+                const startR = data[startPos];
+                const startG = data[startPos + 1];
+                const startB = data[startPos + 2];
+                const stack = [[startX, startY]];
+                const seen = new Uint8Array(w * h); 
+                const isMatch = (pos) => {
+                    const r = data[pos];
+                    const g = data[pos + 1];
+                    const b = data[pos + 2];
+                    const dist = Math.sqrt((r - startR)**2 + (g - startG)**2 + (b - startB)**2);
+                    if (dist > tolerance * 1.5) return false;
+                    if (smartMask && !isToothLike(r, g, b)) return false;
+                    return true;
+                };
+                while (stack.length) {
+                    const [cx, cy] = stack.pop();
+                    const idx = cy * w + cx;
+                    if (seen[idx]) continue;
+                    const pos = idx * 4;
+                    if (!isMatch(pos)) continue; 
+                    seen[idx] = 1;
+                    // Set Pink mask
+                    mData[pos] = 236; mData[pos + 1] = 72; mData[pos + 2] = 153; mData[pos + 3] = 128; 
+                    if (cx > 0) stack.push([cx - 1, cy]);
+                    if (cx < w - 1) stack.push([cx + 1, cy]);
+                    if (cy > 0) stack.push([cx, cy - 1]);
+                    if (cy < h - 1) stack.push([cx, cy + 1]);
+                }
+                maskCtx.putImageData(maskData, 0, 0);
+                saveHistory();
+                setIsProcessing(false);
+            };
+
+            const selectSimilar = (startX, startY) => {
+                const canvas = originalCanvasRef.current;
+                const maskCanvas = maskCanvasRef.current;
+                const ctx = canvas.getContext('2d');
+                const maskCtx = maskCanvas.getContext('2d');
+                const w = canvas.width;
+                const h = canvas.height;
+                const imgData = ctx.getImageData(0, 0, w, h);
+                const maskData = maskCtx.getImageData(0, 0, w, h);
+                const data = imgData.data;
+                const mData = maskData.data;
+                const startPos = (startY * w + startX) * 4;
+                const startR = data[startPos];
+                const startG = data[startPos + 1];
+                const startB = data[startPos + 2];
+                const maxDistSq = (Math.min(w, h) * 0.4) ** 2;
+
+                for (let i = 0; i < data.length; i += 4) {
+                    const pIdx = i / 4;
+                    const x = pIdx % w;
+                    const y = (pIdx - x) / w; 
+                    const distSq = (x - startX) ** 2 + (y - startY) ** 2;
+                    if (distSq > maxDistSq) continue;
+                    const r = data[i];
+                    const g = data[i+1];
+                    const b = data[i+2];
+                    const colorDist = Math.sqrt((r - startR)**2 + (g - startG)**2 + (b - startB)**2);
+                    let match = (colorDist <= tolerance * 1.4);
+                    if (match && smartMask) {
+                        if (!isToothLike(r, g, b)) match = false;
+                    }
+                    if (match) {
+                        // Set Pink mask
+                        mData[i] = 236; mData[i + 1] = 72; mData[i + 2] = 153; mData[i + 3] = 128;
+                    }
+                }
+                maskCtx.putImageData(maskData, 0, 0);
+                saveHistory();
+                setIsProcessing(false);
+            };
+
+            // Input handlers
+            const getPos = (e) => {
+                const rect = maskCanvasRef.current.getBoundingClientRect();
+                const scaleX = maskCanvasRef.current.width / rect.width;
+                const scaleY = maskCanvasRef.current.height / rect.height;
+                let clientX, clientY;
+                if (e.changedTouches) {
+                    clientX = e.changedTouches[0].clientX;
+                    clientY = e.changedTouches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+                return {
+                    x: Math.floor((clientX - rect.left) * scaleX),
+                    y: Math.floor((clientY - rect.top) * scaleY)
+                };
+            };
+
+            const handleStart = (e) => {
+                if (step !== 2) return;
+                const pos = getPos(e);
+                if (tool === 'wand') {
+                    setIsProcessing(true);
+                    setTimeout(() => {
+                        if (isContiguous) {
+                            floodFill(pos.x, pos.y);
+                        } else {
+                            selectSimilar(pos.x, pos.y);
+                        }
+                    }, 10);
+                } else {
+                    isDrawing.current = true;
+                    lastPos.current = pos;
+                    draw(e);
+                }
+            };
+
+            const handleMove = (e) => {
+                if (tool === 'wand' || !isDrawing.current) return;
+                e.preventDefault();
+                draw(e);
+            };
+
+            const handleEnd = () => {
+                if (isDrawing.current) {
+                    isDrawing.current = false;
+                    saveHistory();
+                }
+            };
+
+            const draw = (e) => {
+                const pos = getPos(e);
+                const ctx = maskCanvasRef.current.getContext('2d');
+                ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, brushSize, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(236, 72, 153, 0.5)'; // Pink Mask
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(lastPos.current.x, lastPos.current.y);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.strokeStyle = 'rgba(236, 72, 153, 0.5)'; // Pink Stroke
+                ctx.lineWidth = brushSize * 2;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+                lastPos.current = pos;
+            };
+
+            // Process whitening
+            const processWhitening = useCallback(() => {
+                if (!originalCanvasRef.current || !maskCanvasRef.current || !resultCanvasRef.current) return;
+                const width = originalCanvasRef.current.width;
+                const height = originalCanvasRef.current.height;
+                if (width === 0 || height === 0) return;
+                const ctx = resultCanvasRef.current.getContext('2d');
+                const originalCtx = originalCanvasRef.current.getContext('2d');
+                const maskCtx = maskCanvasRef.current.getContext('2d');
+                const imgData = originalCtx.getImageData(0, 0, width, height);
+                const maskData = maskCtx.getImageData(0, 0, width, height);
+                const data = imgData.data;
+                const mData = maskData.data;
+                const intensity = sessions / 24.0; 
+                const brightnessBoost = 45 * intensity; 
+                for (let i = 0; i < data.length; i += 4) {
+                    if (mData[i + 3] > 0) {
+                        const maskAlpha = mData[i + 3] / 255; 
+                        const r = data[i]; const g = data[i + 1]; const b = data[i + 2];
+                        let nr = r + brightnessBoost;
+                        let ng = g + brightnessBoost;
+                        let nb = b + brightnessBoost + (sessions * 1.2); 
+                        if (r > b && g > b) { nb += (r - b) * 0.3 * intensity; }
+                        data[i] = Math.min(255, r * (1 - maskAlpha) + nr * maskAlpha);
+                        data[i + 1] = Math.min(255, g * (1 - maskAlpha) + ng * maskAlpha);
+                        data[i + 2] = Math.min(255, b * (1 - maskAlpha) + nb * maskAlpha);
+                    }
+                }
+                ctx.putImageData(imgData, 0, 0);
+            }, [sessions]);
+
+            useEffect(() => {
+                if (step === 3) requestAnimationFrame(processWhitening);
+            }, [step, sessions, processWhitening]);
+
+            return (
+                <div className="min-h-screen flex flex-col items-center py-8 px-4 max-w-4xl mx-auto">
+                    <header className="mb-6 text-center">
+                        <h1 className="text-2xl font-bold text-gray-800">🦷 Whitening Sim</h1>
+                        <p className="text-sm text-gray-500">AI搭載 ホワイトニング予測</p>
+                    </header>
+
+                    <main className="w-full bg-white rounded-xl shadow-lg p-4 relative">
+                        {isProcessing && (
+                            <div className="absolute inset-0 bg-white/50 z-50 flex items-center justify-center rounded-xl">
+                                <div className="spinner"></div>
+                            </div>
+                        )}
+
+                        {step === 1 && (
+                            <div className="flex flex-col items-center justify-center py-20 border-2 border-dashed border-gray-300 rounded-lg hover:bg-pink-50 transition">
+                                <svg className="w-20 h-20 text-pink-300 mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                                <label className="cursor-pointer bg-pink-400 hover:bg-pink-500 text-white font-semibold py-4 px-10 rounded-full shadow-md transition transform hover:scale-105 text-xl">
+                                    写真をアップロード
+                                    <input type="file" className="hidden" accept="image/*" onChange={handleImageUpload} />
+                                </label>
+                                <p className="mt-6 text-sm text-gray-400 text-center">※顔全体または口元の写真を選択してください<br/>※データはサーバーに送信されません</p>
+                            </div>
+                        )}
+
+                        {step === 1.5 && originalImage && (
+                            <div className="flex flex-col items-center w-full max-w-2xl mx-auto">
+                                <h2 className="font-semibold text-gray-700 text-lg mb-4">歯が大きく中央に映るように調整してください</h2>
+                                
+                                <div 
+                                    className="crop-container w-full h-80 md:h-96 relative bg-gray-900 overflow-hidden mb-6 flex items-center justify-center"
+                                    ref={cropContainerRef}
+                                    onMouseDown={handleCropDragStart}
+                                    onMouseMove={handleCropDragMove}
+                                    onMouseUp={handleCropDragEnd}
+                                    onMouseLeave={handleCropDragEnd}
+                                    onTouchStart={handleCropDragStart}
+                                    onTouchMove={handleCropDragMove}
+                                    onTouchEnd={handleCropDragEnd}
+                                >
+                                    {/* Image is just rendered with style transform */}
+                                    <img 
+                                        src={originalImage.src} 
+                                        alt="Crop Target"
+                                        draggable="false"
+                                        style={{
+                                            transform: `translate(${cropPos.x}px, ${cropPos.y}px) scale(${cropScale})`,
+                                            maxWidth: 'none', // Allow image to be larger than container for zoom
+                                            maxHeight: '80%', // Initial sizing hint
+                                            cursor: isDragging.current ? 'grabbing' : 'grab',
+                                            transition: isDragging.current ? 'none' : 'transform 0.1s ease-out'
+                                        }}
+                                    />
+                                    
+                                    {/* Overlay Grid */}
+                                    <div className="absolute inset-0 pointer-events-none opacity-30">
+                                        <div className="w-full h-full border border-white"></div>
+                                        <div className="absolute top-1/2 left-0 w-full h-px bg-white"></div>
+                                        <div className="absolute top-0 left-1/2 w-px h-full bg-white"></div>
+                                    </div>
+                                </div>
+
+                                <div className="w-full mb-6 px-4">
+                                    <label className="text-sm text-gray-500 mb-2 flex justify-between">
+                                        <span>拡大（ズーム）</span>
+                                        <span>{cropScale.toFixed(1)}x</span>
+                                    </label>
+                                    <input 
+                                        type="range" min="1" max="4" step="0.1"
+                                        value={cropScale} onChange={(e) => setCropScale(Number(e.target.value))}
+                                        className="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                                    />
+                                    <p className="text-xs text-gray-400 mt-2 text-center">ドラッグして位置を調整できます</p>
+                                </div>
+
+                                <button 
+                                    onClick={confirmCrop}
+                                    className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-4 px-6 rounded-xl shadow-lg transition text-lg mb-3"
+                                >
+                                    この位置で決定
+                                </button>
+                                <button 
+                                    onClick={handleReset}
+                                    className="text-gray-500 hover:text-gray-700 font-medium transition text-sm py-2"
+                                >
+                                    キャンセル
+                                </button>
+                            </div>
+                        )}
+
+                        {step >= 2 && image && (
+                            <div className={`canvas-container ${step === 1 ? 'hidden' : ''}`} ref={containerRef}>
+                                <canvas ref={originalCanvasRef} className="block" />
+                                <canvas 
+                                    ref={maskCanvasRef} 
+                                    className={`absolute top-0 left-0 z-10 ${step === 2 ? 'opacity-70' : 'visually-hidden'}`}
+                                    onMouseDown={handleStart}
+                                    onMouseMove={handleMove}
+                                    onMouseUp={handleEnd}
+                                    onMouseLeave={handleEnd}
+                                    onTouchStart={handleStart}
+                                    onTouchMove={handleMove}
+                                    onTouchEnd={handleEnd}
+                                />
+                                <canvas ref={resultCanvasRef} className={`absolute top-0 left-0 z-20 ${step === 3 ? '' : 'hidden'}`} />
+                            </div>
+                        )}
+
+                        {step === 2 && (
+                            <div className="flex flex-col items-center animate-fade-in w-full max-w-2xl mx-auto">
+                                
+                                {/* AI Diagnosis Block - Step 2 */}
+                                {analysis.shade && (
+                                    <div className="w-full mb-8 flex gap-4 items-start animate-fade-in">
+                                        <div className="flex-shrink-0 w-16 h-16">
+                                            <DentalAssistantIcon />
+                                        </div>
+                                        <div className="flex-grow">
+                                            <div className="chat-bubble p-6 bg-white">
+                                                <h3 className="font-bold text-gray-800 text-base mb-2">歯科助手AIの診断</h3>
+                                                <p className="text-gray-700 text-base mb-3">
+                                                    現在の歯のトーンは <span className="font-bold text-pink-600 text-xl">{analysis.shade}</span> ですね。
+                                                </p>
+                                                <p className="text-gray-600 text-sm leading-7 whitespace-pre-wrap">
+                                                    {analysis.comment}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="mb-4 flex justify-between w-full items-center">
+                                    <h2 className="font-bold text-gray-700 text-xl">歯を選択してください</h2>
+                                    <button 
+                                        onClick={undo}
+                                        disabled={history.length <= 1}
+                                        className={`text-sm px-5 py-2 rounded-lg border font-medium ${history.length <= 1 ? 'text-gray-300 border-gray-200' : 'text-gray-600 border-gray-300 hover:bg-gray-100'}`}
+                                    >
+                                        ↩ 元に戻す
+                                    </button>
+                                </div>
+
+                                <div className="flex w-full gap-3 mb-8 bg-white p-2 rounded-xl border border-pink-100 shadow-sm">
+                                    <button 
+                                        onClick={() => setTool('wand')}
+                                        className={`flex-1 py-3 rounded-lg text-base font-bold transition ${tool === 'wand' ? 'bg-pink-100 text-pink-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                                    >
+                                        🪄 自動選択
+                                    </button>
+                                    <button 
+                                        onClick={() => setTool('brush')}
+                                        className={`flex-1 py-3 rounded-lg text-base font-bold transition ${tool === 'brush' ? 'bg-pink-100 text-pink-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                                    >
+                                        🖌️ 手動修正
+                                    </button>
+                                    <button 
+                                        onClick={() => setTool('eraser')}
+                                        className={`flex-1 py-3 rounded-lg text-base font-bold transition ${tool === 'eraser' ? 'bg-pink-100 text-pink-600 shadow-sm' : 'text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+                                    >
+                                        🧹 消す
+                                    </button>
+                                </div>
+                                
+                                {tool === 'wand' ? (
+                                    <div className="w-full mb-10 bg-white p-6 rounded-xl border border-pink-50 shadow-sm">
+                                        <div className="flex justify-between mb-3">
+                                            <label className="text-base font-medium text-gray-700">選択範囲の感度（許容誤差）</label>
+                                            <span className="text-base text-pink-600 font-bold">{tolerance}</span>
+                                        </div>
+                                        <input 
+                                            type="range" min="5" max="100" 
+                                            value={tolerance} onChange={(e) => setTolerance(Number(e.target.value))}
+                                            className="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                                        />
+
+                                        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="flex items-center bg-pink-50 p-4 rounded-lg border border-pink-100 transition hover:bg-pink-100">
+                                                <input 
+                                                    type="checkbox" 
+                                                    id="contiguous"
+                                                    checked={!isContiguous} 
+                                                    onChange={(e) => setIsContiguous(!e.target.checked)}
+                                                    className="w-5 h-5 text-pink-600 rounded focus:ring-pink-500 cursor-pointer accent-pink-500"
+                                                />
+                                                <label htmlFor="contiguous" className="ml-3 text-sm font-bold text-gray-700 cursor-pointer select-none">
+                                                    全歯選択モード（離れた場所も）
+                                                </label>
+                                            </div>
+                                            <div className="flex items-center bg-white p-4 rounded-lg border border-gray-200 transition hover:bg-gray-50">
+                                                <input 
+                                                    type="checkbox" 
+                                                    id="smartMask"
+                                                    checked={smartMask} 
+                                                    onChange={(e) => setSmartMask(e.target.checked)}
+                                                    className="w-5 h-5 text-green-500 rounded focus:ring-green-500 cursor-pointer accent-green-500"
+                                                />
+                                                <label htmlFor="smartMask" className="ml-3 text-sm font-bold text-gray-700 cursor-pointer select-none">
+                                                    AI歯認識（唇・肌を除外）
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <p className="text-sm text-gray-500 mt-4 leading-relaxed bg-gray-50 p-3 rounded-lg">
+                                            💡 <strong>ヒント:</strong><br/>
+                                            {!isContiguous 
+                                                ? "画像全体から似た色の部分を一括選択します。歯の色が均一な場合に便利です。" 
+                                                : "タップした場所とつながっている部分のみを選択します。細かく指定したい場合におすすめです。"}
+                                            {smartMask && " 肌や唇などの誤選択をAIが自動で防ぎます。"}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="w-full mb-10 bg-white p-6 rounded-xl border border-pink-50 shadow-sm">
+                                        <label className="text-base font-medium text-gray-700 mb-3 block">ブラシサイズ</label>
+                                        <input 
+                                            type="range" min="5" max="50" 
+                                            value={brushSize} onChange={(e) => setBrushSize(Number(e.target.value))}
+                                            className="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer"
+                                        />
+                                    </div>
+                                )}
+
+                                <button 
+                                    onClick={() => setStep(3)}
+                                    className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold text-lg py-5 px-6 rounded-2xl shadow-lg transition transform hover:scale-105 active:scale-95"
+                                >
+                                    シミュレーション開始 ✨
+                                </button>
+                                
+                                <button 
+                                    onClick={handleReset}
+                                    className="mt-6 text-gray-400 hover:text-red-500 font-medium transition flex items-center gap-2 text-sm py-2 px-4 rounded-lg hover:bg-red-50"
+                                >
+                                    ✕ 写真を取り消して選び直す
+                                </button>
+                            </div>
+                        )}
+
+                        {step === 3 && (
+                            <div className="flex flex-col items-center animate-fade-in w-full max-w-2xl mx-auto">
+                                <div className="w-full flex justify-between items-end mb-4">
+                                    <h2 className="font-bold text-gray-800 text-xl">シミュレーション結果</h2>
+                                    <span className="text-pink-600 font-bold bg-pink-50 px-3 py-1 rounded text-base">施術 {sessions} 回目</span>
+                                </div>
+
+                                <div className="w-full bg-white p-6 rounded-xl border border-pink-100 mb-8 shadow-sm">
+                                    <label className="flex justify-between text-base font-medium text-gray-700 mb-4">
+                                        <span>施術回数イメージ</span>
+                                        <span>24回</span>
+                                    </label>
+                                    <input 
+                                        type="range" min="1" max="24" step="1"
+                                        value={sessions} onChange={(e) => setSessions(Number(e.target.value))}
+                                        className="w-full h-3 bg-gradient-to-r from-pink-100 to-white border border-pink-200 rounded-lg appearance-none cursor-pointer slider-thumb"
+                                        style={{backgroundImage: 'linear-gradient(to right, #fce7f3, #ffffff)'}}
+                                    />
+                                    <div className="flex justify-between text-sm text-gray-400 mt-2">
+                                        <span>1回</span>
+                                        <span>12回</span>
+                                        <span>24回</span>
+                                    </div>
+                                </div>
+
+                                {/* AI Advice Block for Results - Enlarged */}
+                                {analysis.advice && (
+                                    <div className="w-full mb-8 flex gap-4 items-start animate-fade-in">
+                                        <div className="flex-shrink-0 w-16 h-16">
+                                            <DentalAssistantIcon />
+                                        </div>
+                                        <div className="flex-grow">
+                                            <div className="chat-bubble p-6 bg-white">
+                                                <p className="text-gray-700 text-sm leading-7 whitespace-pre-wrap font-medium">
+                                                    {analysis.advice}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                                
+                                <div className="w-full mb-8">
+                                    <button 
+                                        onClick={() => window.open('https://lin.ee/vsCjvTa', '_blank')}
+                                        className="cta-button block w-full bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white font-bold text-2xl py-6 rounded-2xl shadow-xl text-center transition transform active:scale-95 flex items-center justify-center gap-3"
+                                    >
+                                        <span className="text-3xl">📅</span> 無料ホワイトニング体験はこちら
+                                    </button>
+                                    <p className="text-center text-base font-bold text-gray-500 mt-4">まずは無料でお試し</p>
+                                    <p className="text-xs text-gray-400 mt-3 text-center leading-relaxed">※本アプリは画像処理によるシミュレーションであり、実際の施術効果を保証するものではありません。<br/>効果には個人差があります。</p>
+                                </div>
+
+                                <button 
+                                    onClick={handleReset}
+                                    className="mt-2 text-gray-500 hover:text-gray-800 font-medium transition flex items-center gap-2 text-base py-3 px-6 rounded-lg hover:bg-gray-100"
+                                >
+                                    別の写真で試す
+                                </button>
+                            </div>
+                        )}
+                    </main>
+
+                    <footer className="mt-12 text-sm text-gray-400 text-center">
+                        <p>※本アプリは画像処理によるシミュレーションであり、実際の施術効果を保証するものではありません。</p>
+                        <p className="mt-2">&copy; 2026 Whitening Sim Demo</p>
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
